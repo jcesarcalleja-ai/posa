@@ -1,4 +1,4 @@
-const SELLO = '0'; // publicar.sh cambia esta línea en cada publicación: Safari solo instala el service worker nuevo si cambia ESTE archivo
+const SELLO = '20261228130046'; // publicar.sh cambia esta línea en cada publicación: Safari solo instala el service worker nuevo si cambia ESTE archivo
 // Cada versión precarga sus archivos en su propia caché, así la app abre al momento y sin cobertura.
 // Lo pesado (detector de cuerpo y de objetos) va en otra caché que dura entre versiones: se baja una vez, en segundo plano.
 importScripts('version.js', 'archivos.js');
