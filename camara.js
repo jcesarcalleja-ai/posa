@@ -122,7 +122,7 @@ async function arrancaFigura(foto) {
   if (foto) { try { await ponReferencia(foto); } catch (e) { console.warn(e); aviso('No se pudo leer esa foto'); } if (C !== c) return; }
   try { await cargarCuerpos(); } catch (e) { aviso('No se pudo cargar la figura. Revisa la conexión.'); return; }
   if (C !== c) return;
-  c.escena = new Escena(c.fig); c.man = new Maniqui(S.sexo);
+  c.escena = new Escena(c.fig); c.man = new Maniqui();
   if (c.lista.length) ponPose(c.lista[0]); else if (c.modo === 'posa' && !c.foto) ponPose(poseDe(S.vistas[0]) || POSES[0], true);
 }
 function ponPose(p, callado) {
@@ -197,7 +197,7 @@ function analiza(t) {
   const r = V.compara(q, o, { plano: c.foto ? c.planoFoto : c.pose.plano, alReves: c.delante }); let av = r.aviso;
   if (c.delante) av = av.replace(/(mano|rodilla|pierna) (izquierda|derecha)/, (_, a, b) => `${a} ${b === 'izquierda' ? 'derecha' : 'izquierda'}`);
   const k = Math.exp(-(t - (c.tNota || 0)) / 260); c.tNota = t; c.nota = (c.nota || 0) * k + r.nota * (1 - k); encaje(c.nota);
-  const clava = c.nota > .8; estable(clava ? 'ok' : av, clava ? 'Clavada. Quieto' : av, t, clava);
+  const clava = c.nota > .8; estable(clava ? 'ok' : av, clava ? 'Clavada. No te muevas' : av, t, clava);
   // Disparo automático: aguantar la pose un segundo
   if (clava) { c.buena ||= t; if (S.auto && !c.cuenta && t - c.buena > 1100 && t - (c.tFoto || 0) > 4500) { c.tFoto = t; dispara(true); } } else c.buena = 0;
 }

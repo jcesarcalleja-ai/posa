@@ -1,5 +1,5 @@
 // Lo común a toda la app: ajustes guardados, iconos, avisos y el almacén de fotos.
-const CLAVE = 'posa.v1', BASE = { sexo: 'chico', voz: false, auto: true, forma: 'cuerpo', favs: [], vistas: [], rejilla: false };
+const CLAVE = 'posa.v1', BASE = { voz: false, auto: true, forma: 'cuerpo', favs: [], vistas: [], rejilla: false };
 export const S = (() => { try { return { ...BASE, ...JSON.parse(localStorage.getItem(CLAVE) || '{}') }; } catch (e) { return { ...BASE }; } })();
 export const guarda = () => { try { localStorage.setItem(CLAVE, JSON.stringify(S)); } catch (e) {} };
 
@@ -19,7 +19,7 @@ const I = {
 };
 export const ic = (n, t = 22) => `<svg class="ic" width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
 export const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-export const mini = (p, sexo = S.sexo) => `poses/${sexo}-${p.id}.webp`;
+export const mini = p => `poses/${p.id}.webp`;
 
 let tAviso;
 export function aviso(t) { let a = $('#aviso'); if (!a) { a = document.createElement('div'); a.id = 'aviso'; a.setAttribute('role', 'status'); document.body.append(a); } a.textContent = t; a.classList.add('ve'); clearTimeout(tAviso); tAviso = setTimeout(() => a.classList.remove('ve'), 2600); }

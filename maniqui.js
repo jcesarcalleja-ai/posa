@@ -14,14 +14,14 @@ let datos = null;
 export async function cargarCuerpos(raiz = 'cuerpo/') {
   if (datos) return datos;
   const pide = async f => { const r = await fetch(raiz + f); if (!r.ok) throw new Error('No se pudo cargar ' + f); return r; };
-  const [c, cb, o, a] = await Promise.all([pide('comun.json').then(r => r.json()), ...['comun.bin', 'chico.bin', 'chica.bin'].map(f => pide(f).then(r => r.arrayBuffer()))]);
+  const [c, cb, a] = await Promise.all([pide('comun.json').then(r => r.json()), ...['comun.bin', 'chica.bin'].map(f => pide(f).then(r => r.arrayBuffer()))]);
   const nt = c.t * 3, nv = c.v * 4;
   const pos = b => { const e = new Int16Array(b), f = new Float32Array(e.length); for (let i = 0; i < e.length; i++) f[i] = e[i] / 16000; return f; };
-  return datos = { c, tri: new Uint16Array(cb, 0, nt), hi: new Uint8Array(cb, nt * 2, nv), hw: new Uint8Array(cb, nt * 2 + nv, nv), pos: { chico: pos(o), chica: pos(a) } };
+  return datos = { c, tri: new Uint16Array(cb, 0, nt), hi: new Uint8Array(cb, nt * 2, nv), hw: new Uint8Array(cb, nt * 2 + nv, nv), pos: { chica: pos(a) } };
 }
 
 export class Maniqui {
-  constructor(sexo = 'chico') {
+  constructor(sexo = 'chica') {
     const d = datos, h = d.c.huesos[sexo];
     this.sexo = sexo; this.n = {}; h.forEach((x, i) => this.n[x[0]] = i);
     this.rest = h.map(x => V(x[2], x[3], x[4])); this.padre = h.map(x => x[1]);
@@ -41,6 +41,7 @@ export class Maniqui {
     this.malla = new T.SkinnedMesh(g, this.mat); this.malla.frustumCulled = false; this.malla.bind(this.esq, new T.Matrix4());
     this.raiz.add(this.malla);
     this.cosas = new T.Group(); this.raiz.add(this.cosas);
+    this.peina();
     this.sitios();
     this.manoRef = {};
     for (const s of 'LR') {
@@ -63,6 +64,19 @@ export class Maniqui {
         diffuseColor.rgb = mix(mix(vec3(.80, .69, .56), vec3(.60, .47, .355), cami * (1. - pant)), vec3(.225, .16, .118), pant);`);
     };
     return m;
+  }
+  // Pelo recogido en un moño bajo, pegado al hueso de la cabeza
+  peina() {
+    const [cx, cy, cz, rx, ry, rz] = this.cab, h = this.r('head'), g = new T.Group(), m = new T.MeshStandardMaterial({ color: 0x4a3325, roughness: .8, side: T.DoubleSide }), N = 40, M = 18, p = [], t = [], inc = rad(-52);
+    for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) {
+      const f = 2 * Math.PI * i / N, a = j / M * rad(98 + 8 * Math.cos(2 * f)), x = Math.sin(a) * Math.sin(f), y0 = Math.cos(a), z0 = Math.sin(a) * Math.cos(f); // casquete echado hacia atrás
+      const y = y0 * Math.cos(inc) - z0 * Math.sin(inc), z = y0 * Math.sin(inc) + z0 * Math.cos(inc), b = Math.max(0, -y), k = 1 - .34 * b ** 1.5, e = 1.065 - .06 * (j / M) ** 6;
+      p.push(x * k * rx * e, y * ry * e, (z * k + (z > 0 ? .13 : .3) * b) * rz * e);
+    }
+    for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; t.push(a, b, a + 1, a + 1, b, b + 1); }
+    const casco = new T.BufferGeometry(); casco.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); casco.setIndex(t); casco.computeVertexNormals();
+    const mono = new T.Mesh(new T.SphereGeometry(rx * .52, 24, 18), m); mono.position.set(0, -ry * .02, -rz * 1.32); mono.scale.set(1.12, .95, .85);
+    g.add(new T.Mesh(casco, m), mono); g.position.set(cx - h.x, cy - h.y, cz - h.z); this.huesos[this.n.head].add(g); this.peinado = g;
   }
   r(n) { return this.rest[this.n[n]].clone(); }
   // Puntos de la piel donde se apoyan las manos: se buscan una vez en el cuerpo en reposo
@@ -139,7 +153,7 @@ export class Maniqui {
     if (libre) meta = hb.clone().addScaledVector(vec(m.v || [z * .13, -1, .06]).normalize(), largo * (m.a ?? .985));
     else {
       if (m.en === 'cabeza') { const [cx, cy, cz, rx, ry, rz] = this.cab, d = vec(m.d).normalize(); meta = this.enCabeza(V(cx + d.x * rx, cy + d.y * ry, cz + d.z * rz)); }
-      else if (/^(codo|mano)/.test(m.en)) meta = this.p((m.en[0] === 'c' ? 'fore' : 'hand') + m.en[4]).clone();
+      else if (/^(codo|mano|pie)[LR]$/.test(m.en)) meta = this.p({ c: 'fore', m: 'hand', p: 'foot' }[m.en[0]] + m.en.slice(-1)).clone();
       else meta = this.piel(this.S[m.en]);
       if (m.o) meta.addScaledVector(vec(m.o), E);
       meta.addScaledVector(f, -(m.l ?? .075) * E).addScaledVector(n, -(m.e ?? .022) * E);
@@ -154,10 +168,11 @@ export class Maniqui {
     const loc = qf.clone().invert().multiply(qm), ej = f0.normalize(), pr = ej.x * loc.x + ej.y * loc.y + ej.z * loc.z, tw = new T.Quaternion(ej.x * pr, ej.y * pr, ej.z * pr, loc.w).normalize();
     this.pon('twist' + l, qf.clone().multiply(new T.Quaternion().slerp(tw, .5)));
     this.pon('hand' + l, qm);
-    const cu = m.c ?? .35, eD = R.f.clone().cross(R.n).normalize(); // eje que cierra los dedos hacia la palma
+    const eD = R.f.clone().cross(R.n).normalize(); // eje que cierra los dedos hacia la palma
     for (let d = 1; d <= 5; d++) for (let k = 1; k <= 3; k++) {
-      const pa = k === 1 ? 'hand' + l : `f${d}${k - 1}${l}`, amp = d === 1 ? [6, 22, 30][k - 1] * cu : [52, 78, 48][k - 1] * cu * (.82 + d * .06);
-      this.pon(`f${d}${k}${l}`, this.q(pa).clone().multiply(new T.Quaternion().setFromAxisAngle(eD, rad(amp))));
+      const cu = m.paz ? (d === 2 || d === 3 ? 0 : 1.05) : m.c ?? .35, pa = k === 1 ? 'hand' + l : `f${d}${k - 1}${l}`, amp = d === 1 ? [6, 22, 30][k - 1] * cu : [52, 78, 48][k - 1] * cu * (.82 + d * .06);
+      this.pon(`f${d}${k}${l}`, this.q(pa).clone().multiply(new T.Quaternion()
+        .setFromAxisAngle(eD, rad(amp))).multiply(m.paz && k === 1 && (d === 2 || d === 3) ? new T.Quaternion().setFromAxisAngle(R.n, rad((d === 2 ? 1 : -1) * z * 11)) : new T.Quaternion()));
     }
   }
   enCabeza(p) { return p.sub(this.r('head')).applyQuaternion(this.q('head')).add(this.p('head')); }
@@ -172,6 +187,10 @@ export class Maniqui {
         const R = this.manoRef[o.s], q = this.q('hand' + o.s), f = R.f.clone().applyQuaternion(q), n = R.n.clone().applyQuaternion(q);
         m.position.copy(this.p('hand' + o.s)).addScaledVector(f, .095 * E).addScaledVector(n, (o.t === 'movil' ? .03 : .052) * E);
         if (o.t === 'movil') { m.position.addScaledVector(f, .02); m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(f.clone().cross(n).normalize(), f, n)); }
+      }
+      if (o.t === 'bolso') { // cuelga de la mano
+        m.geometry = new T.BoxGeometry(.1, .2, .3); const asa = new T.Mesh(new T.TorusGeometry(.085, .007, 8, 28, Math.PI), m.material); asa.rotation.y = Math.PI / 2; asa.position.y = .095; m.add(asa);
+        const q = this.q('hand' + o.s), f = this.manoRef[o.s].f.clone().applyQuaternion(q), n = this.manoRef[o.s].n.clone().applyQuaternion(q); m.position.copy(this.p('hand' + o.s)).addScaledVector(f, .085 * E).addScaledVector(n, .02).add(V(0, -.175, 0));
       }
       G.add(m);
     }
@@ -208,8 +227,8 @@ export class Escena {
     const m = this.m;
     if (modo === 'contorno') {
       if (!this.copia) { const b = this.copia = new T.SkinnedMesh(m.malla.geometry, this.bor); b.bind(m.esq, new T.Matrix4()); b.frustumCulled = false; b.renderOrder = 5; m.raiz.add(b); }
-      m.malla.material = this.sil; this.copia.visible = true;
-    } else { m.malla.material = m.mat; if (this.copia) this.copia.visible = false; }
+      m.peinado.visible = false; m.malla.material = this.sil; this.copia.visible = true;
+    } else { m.peinado.visible = true; m.malla.material = m.mat; if (this.copia) this.copia.visible = false; }
   }
   encuadra(caja, { margen = 1.12, alto = null, elev = 6 } = {}) { // cámara de frente que mete la caja entera (o solo los `alto` metros de arriba)
     const c = caja.getCenter(V()), s = caja.getSize(V()), t = Math.tan(rad(this.c.fov / 2));

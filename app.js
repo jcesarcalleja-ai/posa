@@ -5,6 +5,7 @@ import { abreCamara, camaraAbierta, recrea } from './camara.js';
 import { pintaFotos, carga, celda, ver, eligeMejor, importa } from './fotos.js';
 import { cargarCuerpos, Maniqui, Escena } from './maniqui.js';
 
+for (const k of ['favs', 'vistas']) S[k] = S[k].filter(poseDe); // por si una pose guardada ya no existe
 const app = $('#app'), nav = $('#nav'); let tab = 'inicio', cat = 'todas';
 const TABS = [['inicio', 'casa', 'Inicio'], ['poses', 'figura', 'Poses'], ['fotos', 'fotos', 'Fotos']];
 nav.innerHTML = TABS.map(([k, i, n]) => `<button data-a="tab" data-v="${k}">${ic(i, 24)}<span>${n}</span></button>`).join('') + `<button class="cam-boton" data-a="camara" aria-label="Abrir cámara">${ic('camara', 26)}</button>`;
@@ -17,10 +18,10 @@ function delDia() { const d = Math.floor(Date.now() / 864e5), h = s => [...s].re
 async function inicio() {
   app.innerHTML = `<header class="marca">${LOGO}<button class="redondo suave" data-a="ajustes" aria-label="Ajustes">${ic('ajustes')}</button></header>
     <h1 class="grande">A por la foto</h1>
-    <button class="abre" data-a="camara"><span><b>Abrir cámara</b><small>Elige una pose y encaja en ella</small></span><img src="${mini(poseDe('codos-rodillas'))}" alt=""></button>
+    <button class="abre" data-a="camara"><span><b>Abrir cámara</b><small>Elige una pose y encaja en ella</small></span><img src="${mini(poseDe('acurrucada'))}" alt=""></button>
     <div class="dos">
       <button class="modo" data-a="modo" data-v="escanea">${ic('escaner', 24)}<b>Escanear</b><small>Miro el sitio y te propongo poses</small></button>
-      <button class="modo" data-a="modo" data-v="guia">${ic('ojo', 24)}<b>Guíame</b><small>Le digo a quien dispara qué corregir</small></button>
+      <button class="modo" data-a="modo" data-v="guia">${ic('ojo', 24)}<b>Guíame</b><small>Le digo a quien te hace la foto qué corregir</small></button>
     </div>
     <button class="recrea" data-a="recrea">${ic('copiar', 24)}<span><b>Recrear una foto</b><small>Elige una que te guste y cópiala</small></span>${ic('sig', 18)}</button>
     <div class="sec"><h2>Para hoy</h2><button class="enlace" data-a="tab" data-v="poses">Ver las ${POSES.length}</button></div>
@@ -30,7 +31,7 @@ async function inicio() {
 }
 function poses() {
   const favs = S.favs.length ? [['favs', 'Favoritas']] : [], l = cat === 'todas' ? POSES : cat === 'favs' ? POSES.filter(p => S.favs.includes(p.id)) : POSES.filter(p => p.cat === cat);
-  app.innerHTML = `<header class="cab"><h1>Poses</h1><div class="sexo" role="group" aria-label="Figura">${['chico', 'chica'].map(s => `<button data-a="sexo" data-v="${s}" aria-pressed="${S.sexo === s}">${s === 'chico' ? 'Chico' : 'Chica'}</button>`).join('')}</div></header>
+  app.innerHTML = `<header class="cab"><h1>Poses</h1></header>
     <div class="chips">${[CATEGORIAS[0], ...favs, ...CATEGORIAS.slice(1)].map(([k, n]) => `<button data-a="cat" data-v="${k}" aria-pressed="${k === cat}">${n}</button>`).join('')}</div><div class="cuadro">${l.map(tarjeta).join('')}</div>`;
   const c = $('.chips', app), a = $('[aria-pressed=true]', c); if (a) c.scrollLeft = a.offsetLeft - c.clientWidth / 2 + a.clientWidth / 2;
 }
@@ -49,7 +50,7 @@ function ficha(id) {
     <footer><button class="btn" data-c="usa">Usar en la cámara</button></footer>`, () => e?.suelta());
   const c = $('canvas', el), z = $('.peana', el);
   const dib = () => { if (!e) return; const r = z.getBoundingClientRect(); e.tam(r.width, r.height); m.pose({ ...p, g: (p.g || 0) + g }); e.pinta(); };
-  cargarCuerpos().then(() => { if (!el.isConnected) return; e = new Escena(c); m = new Maniqui(S.sexo); e.pon(m); const r = z.getBoundingClientRect(); e.tam(r.width, r.height); m.pose(p); const E = m.esc; e.encuadra(m.caja(), { margen: 1.2, alto: p.plano === 'cerca' ? .62 * E : null }); dib(); z.classList.add('viva'); }).catch(() => aviso('No se pudo cargar la figura en 3D'));
+  cargarCuerpos().then(() => { if (!el.isConnected) return; e = new Escena(c); m = new Maniqui(); e.pon(m); const r = z.getBoundingClientRect(); e.tam(r.width, r.height); m.pose(p); const E = m.esc; e.encuadra(m.caja(), { margen: 1.2, alto: p.plano === 'cerca' ? .62 * E : null }); dib(); z.classList.add('viva'); }).catch(() => aviso('No se pudo cargar la figura en 3D'));
   z.onpointerdown = v => { x0 = v.clientX; g0 = g; z.setPointerCapture(v.pointerId); }; z.onpointerup = z.onpointercancel = () => x0 = null;
   z.onpointermove = v => { if (x0 === null) return; g = g0 + (v.clientX - x0) * .7; if (!tocado) { tocado = true; z.classList.add('girada'); } requestAnimationFrame(dib); };
   el.onclick = v => {
@@ -63,15 +64,14 @@ function ficha(id) {
 function ajustes() {
   const fila = (k, t, d) => `<button class="fila" data-c="${k}" role="switch" aria-checked="${S[k]}"><span><b>${t}</b><small>${d}</small></span><i></i></button>`;
   const el = capa('ajustes', `<div class="velo" data-c="cierra"></div><div class="hoja"><h2>Ajustes</h2>
-    <div class="fila"><span><b>Figura</b><small>La que ves en las poses y en la cámara</small></span><div class="sexo">${['chico', 'chica'].map(s => `<button data-c="sexo" data-v="${s}" aria-pressed="${S.sexo === s}">${s === 'chico' ? 'Chico' : 'Chica'}</button>`).join('')}</div></div>
     ${fila('auto', 'Disparo automático', 'Hace la foto sola cuando clavas la pose')}${fila('voz', 'Voz', 'Dice en alto los pasos y las correcciones')}${fila('rejilla', 'Rejilla', 'Líneas de tercios en la cámara')}
     <p class="nota">Todo se analiza en tu móvil y las fotos no salen de él.<br>Versión ${window.BUILD || 'local'} · Cuerpo 3D de MakeHuman (CC0)</p><button class="btn" data-c="cierra">Listo</button></div>`);
-  el.onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; const k = b.dataset.c; if (k === 'cierra') return el.cierra(); if (k === 'sexo') { S.sexo = b.dataset.v; $$('[data-c=sexo]', el).forEach(x => x.setAttribute('aria-pressed', x === b)); guarda(); return pinta(); } S[k] = !S[k]; guarda(); b.setAttribute('aria-checked', S[k]); };
+  el.onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; const k = b.dataset.c; if (k === 'cierra') return el.cierra(); S[k] = !S[k]; guarda(); b.setAttribute('aria-checked', S[k]); };
 }
 
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return; const v = b.dataset.v;
-  ({ tab: () => ir(v), camara: () => abreCamara(), modo: () => abreCamara(v === 'guia' ? { modo: 'guia' } : { escanea: true }), recrea, pose: () => ficha(v), cat: () => { cat = v; poses(); }, sexo: () => { S.sexo = v; guarda(); poses(); }, ajustes, foto: () => ver(+v), mejor: () => eligeMejor(v.split(',').map(Number)), importa })[b.dataset.a]?.();
+  ({ tab: () => ir(v), camara: () => abreCamara(), modo: () => abreCamara(v === 'guia' ? { modo: 'guia' } : { escanea: true }), recrea, pose: () => ficha(v), cat: () => { cat = v; poses(); }, ajustes, foto: () => ver(+v), mejor: () => eligeMejor(v.split(',').map(Number)), importa })[b.dataset.a]?.();
 });
 document.addEventListener('ir', e => ir(e.detail));
 document.addEventListener('fotos', () => { if (tab === 'fotos' || tab === 'inicio') pinta(); });
